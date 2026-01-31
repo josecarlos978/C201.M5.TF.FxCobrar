@@ -8,9 +8,16 @@ const DASH_SELECTED_INVOICE_KEY = "dashboard_selected_invoice_fx"; // ahora guar
 
 const state = {
   currentPage: 1,
-  itemsPerPage: 5,
+  itemsPerPage: 10, // Aumentado por defecto
   filteredRows: null, // rows = cuotas (flatten)
   selectedCuotaId: null,
+  editingCompId: null,
+  // nuevos filtros y ordenamiento
+  searchQuery: "",
+  filterStatus: "",
+  sortBy: null,
+  sortOrder: "asc",
+  selectedIds: new Set(), // para acciones en lote
   // cuotas temporales al registrar un comprobante
   tempCuotas: null,
   payModalCuotaId: null,
@@ -33,6 +40,13 @@ function initComprobantesPage() {
   const installmentsSummary = document.getElementById("invoiceInstallmentsSummary");
   const tableBody = document.getElementById("invoicesTableBody");
   const followupForm = document.getElementById("followupForm");
+
+  // Nuevos controles de filtros y exportación
+  const filterStatusSelect = document.getElementById("filterStatusSelect");
+  const exportCsvBtn = document.getElementById("exportCsvBtn");
+  const selectAllCheckbox = document.getElementById("selectAllCheckbox");
+  const bulkMarkPaidBtn = document.getElementById("bulkMarkPaidBtn");
+  const bulkCancelBtn = document.getElementById("bulkCancelBtn");
 
   // Modal pago de cuota
   const payModal = document.getElementById("payModal");
@@ -126,24 +140,90 @@ function initComprobantesPage() {
 
   if (searchInput) {
     searchInput.addEventListener("input", (e) => {
-      const q = String(e.target.value || "").trim().toLowerCase();
+      state.searchQuery = String(e.target.value || "").trim().toLowerCase();
       state.currentPage = 1;
-
-      if (!q) {
-        state.filteredRows = null;
-        renderTable();
-        return;
-      }
-
-      const rows = buildCuotaRows(getAllComprobantes());
-      state.filteredRows = rows.filter((r) =>
-        r.displayId.toLowerCase().includes(q) ||
-        r.comprobanteNumber.toLowerCase().includes(q) ||
-        r.clientName.toLowerCase().includes(q) ||
-        r.clientDocLabel.toLowerCase().includes(q)
-      );
-
+      applyFiltersAndSort();
       renderTable();
+    });
+  }
+
+  if (filterStatusSelect) {
+    filterStatusSelect.addEventListener("change", () => {
+      state.filterStatus = filterStatusSelect.value;
+      state.currentPage = 1;
+      applyFiltersAndSort();
+      renderTable();
+    });
+  }
+
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener("click", exportCuotasToCSV);
+  }
+
+  // Ordenamiento
+  document.querySelectorAll("th[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const field = th.dataset.sort;
+      if (state.sortBy === field) {
+        state.sortOrder = state.sortOrder === "asc" ? "desc" : "asc";
+      } else {
+        state.sortBy = field;
+        state.sortOrder = "asc";
+      }
+      updateSortIcons(th);
+      applyFiltersAndSort();
+      renderTable();
+    });
+  });
+
+  // Acciones en lote
+  if (selectAllCheckbox) {
+    selectAllCheckbox.addEventListener("change", () => {
+      const checkboxes = tableBody.querySelectorAll("input[type='checkbox']");
+      checkboxes.forEach((cb) => {
+        cb.checked = selectAllCheckbox.checked;
+        const id = cb.dataset.id;
+        if (selectAllCheckbox.checked) state.selectedIds.add(id);
+        else state.selectedIds.delete(id);
+      });
+      updateBulkToolbar();
+    });
+  }
+
+  if (bulkMarkPaidBtn) {
+    bulkMarkPaidBtn.addEventListener("click", () => {
+      if (state.selectedIds.size === 0) return;
+      const ok = confirm(`¿Marcar como PAGADAS las ${state.selectedIds.size} cuotas seleccionadas?`);
+      if (!ok) return;
+
+      const today = toISODate(new Date());
+      state.selectedIds.forEach((id) => {
+        const { cuota } = getCuotaById(id) || {};
+        if (cuota && cuota.status !== "PAGADA" && cuota.status !== "ANULADA") {
+          updateCuota(id, {
+            status: "PAGADA",
+            paidAt: today,
+            paidAmount: round2(cuota.amount)
+          });
+        }
+      });
+
+      state.selectedIds.clear();
+      if (selectAllCheckbox) selectAllCheckbox.checked = false;
+      updateBulkToolbar();
+      applyFiltersAndSort();
+      renderTable();
+      alert("Cuotas actualizadas correctamente ✅");
+    });
+  }
+
+  if (bulkCancelBtn) {
+    bulkCancelBtn.addEventListener("click", () => {
+      state.selectedIds.clear();
+      if (selectAllCheckbox) selectAllCheckbox.checked = false;
+      const checkboxes = tableBody.querySelectorAll("input[type='checkbox']");
+      checkboxes.forEach((cb) => (cb.checked = false));
+      updateBulkToolbar();
     });
   }
 
@@ -393,7 +473,7 @@ function onSubmitComprobante(e) {
   const comprobanteType = clientDocType === "RUC" ? "FACTURA" : "BOLETA";
 
   const comp = {
-    id: generateId(),
+    id: state.editingCompId || generateId(),
     clientId: client.id,
     clientName: client.razonSocial,
     clientDocNumber: String(client.ruc || "").trim(),
@@ -409,7 +489,16 @@ function onSubmitComprobante(e) {
     createdAt: new Date().toISOString(),
   };
 
-  addComprobante(comp);
+  if (state.editingCompId) {
+    updateComprobante(state.editingCompId, comp);
+    state.editingCompId = null;
+    const saveBtn = document.getElementById("invoiceSaveBtn");
+    if (saveBtn) saveBtn.innerHTML = `<span class="material-symbols-outlined">save</span> Guardar comprobante`;
+    alert("Comprobante actualizado correctamente ✅");
+  } else {
+    addComprobante(comp);
+    alert("Comprobante registrado correctamente ✅");
+  }
 
   // reset
   e.currentTarget.reset();
@@ -429,7 +518,50 @@ function onSubmitComprobante(e) {
   state.filteredRows = null;
 
   renderTable();
-  alert("Comprobante registrado correctamente ✅");
+}
+
+/**
+ * Carga un comprobante existente en el formulario para su edición
+ */
+function editComprobante(compId) {
+  const comp = getAllComprobantes().find((c) => c.id === compId);
+  if (!comp) return;
+
+  state.editingCompId = compId;
+  state.tempCuotas = comp.cuotas || null;
+
+  const clientSelect = document.getElementById("invoiceClientSelect");
+  const numberInput = document.getElementById("invoiceNumberInput");
+  const amountInput = document.getElementById("invoiceAmountInput");
+  const issueInput = document.getElementById("invoiceIssueDateInput");
+  const dueInput = document.getElementById("invoiceDueDateInput");
+  const currencySelect = document.getElementById("invoiceCurrencySelect");
+  const installmentsInput = document.getElementById("invoiceInstallmentsInput");
+  const saveBtn = document.getElementById("invoiceSaveBtn");
+  const summary = document.getElementById("invoiceInstallmentsSummary");
+
+  if (clientSelect) clientSelect.value = comp.clientId;
+  if (numberInput) numberInput.value = comp.comprobanteNumber;
+  if (amountInput) amountInput.value = comp.totalAmount;
+  if (issueInput) issueInput.value = comp.issueDate;
+  if (dueInput) dueInput.value = comp.dueDate;
+  if (currencySelect) currencySelect.value = comp.currency;
+  if (installmentsInput) installmentsInput.value = comp.cuotasCount;
+  if (summary) summary.textContent = `Cuotas: ${comp.cuotasCount}`;
+
+  // Actualizar tipo de doc y auto-campos disparando el evento change
+  if (clientSelect) clientSelect.dispatchEvent(new Event("change"));
+
+  // Configurar editabilidad del vencimiento
+  setDueEditable(comp.cuotasCount === 1);
+
+  if (saveBtn) {
+    saveBtn.innerHTML = `<span class="material-symbols-outlined">edit</span> Actualizar comprobante`;
+  }
+
+  // Scroll al formulario para que el usuario sepa que está editando
+  const form = document.getElementById("invoiceForm");
+  if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /**
@@ -484,9 +616,10 @@ function computeCuotaStatus(q, todayISO) {
 }
 
 function getRowsForView() {
-  const rows = buildCuotaRows(getAllComprobantes());
-  if (state.filteredRows !== null) return state.filteredRows;
-  return rows;
+  if (state.filteredRows === null) {
+    applyFiltersAndSort();
+  }
+  return state.filteredRows;
 }
 
 function paginate(list) {
@@ -531,33 +664,51 @@ function renderTable() {
     tr.className = "border-b border-slate-100 hover:bg-slate-50";
     tr.dataset.cuotaId = r.cuotaId;
 
+    const isChecked = state.selectedIds.has(r.cuotaId);
+
     tr.innerHTML = `
+      <td class="py-3 px-4 text-left">
+        <input type="checkbox" data-action="toggle-row" data-id="${r.cuotaId}" ${isChecked ? "checked" : ""} class="rounded border-slate-300 text-primary focus:ring-primary w-4 h-4 cursor-pointer" />
+      </td>
       <td class="py-3 font-bold text-slate-900 text-center">${escapeHtml(r.displayId)}</td>
       <td class="py-3 text-center">${escapeHtml(r.clientName)}</td>
       <td class="py-3 text-center">${escapeHtml(r.clientDocLabel)}</td>
-      <td class="py-3 text-center">${escapeHtml(r.issueDate || "—")}</td>
       <td class="py-3 text-center">
         <div class="leading-tight">
           <div class="text-[11px] font-bold text-slate-400">Vence</div>
           <div class="font-semibold text-slate-700">${escapeHtml(r.dueDate || "—")}</div>
         </div>
       </td>
-      <td class="py-3 text-center">${formatMoney(r.amount, r.currency)}</td>
+      <td class="py-3 text-center font-bold text-slate-700">${formatMoney(r.amount, r.currency)}</td>
       <td class="py-3 text-center">
         <span class="inline-flex px-2 py-1 rounded-lg text-xs font-bold ${statusBadgeClass(r.status)}">
           ${r.status}
         </span>
       </td>
       <td class="py-3 text-center">
-        <div class="flex justify-center gap-2">
+        <div class="flex justify-center gap-1">
           <button title="Ver / seguimiento" data-action="select" data-id="${r.cuotaId}" class="h-9 w-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center">
-            <span class="material-symbols-outlined text-slate-700">touch_app</span>
+            <span class="material-symbols-outlined text-slate-700 text-[20px]">touch_app</span>
           </button>
-          <button data-action="mark-paid" data-id="${r.cuotaId}" class="h-9 px-3 rounded-xl bg-primary text-white hover:opacity-90 text-sm font-bold">Pagar</button>
+          <button title="Editar comprobante" data-action="edit-comp" data-comp-id="${r.compId}" class="h-9 w-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center">
+            <span class="material-symbols-outlined text-slate-700 text-[20px]">edit</span>
+          </button>
+          <button title="Eliminar comprobante" data-action="delete-comp" data-comp-id="${r.compId}" class="h-9 w-9 rounded-xl border border-rose-100 bg-rose-50 hover:bg-rose-100 flex items-center justify-center">
+            <span class="material-symbols-outlined text-rose-600 text-[20px]">delete</span>
+          </button>
+          <button data-action="mark-paid" data-id="${r.cuotaId}" class="h-9 px-3 rounded-xl bg-primary text-white hover:opacity-90 text-sm font-bold ml-1">Pagar</button>
           <button data-action="anular" data-id="${r.cuotaId}" class="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-bold">Anular</button>
         </div>
       </td>
     `;
+
+    // listener para el checkbox interno
+    const cb = tr.querySelector("input[type='checkbox']");
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.selectedIds.add(r.cuotaId);
+      else state.selectedIds.delete(r.cuotaId);
+      updateBulkToolbar();
+    });
 
     tbody.appendChild(tr);
   }
@@ -620,6 +771,23 @@ function onTableClick(e) {
       const { cuota } = getCuotaById(cuotaId) || {};
       renderFollowupHistory(cuota?.followups || []);
     }
+    state.filteredRows = null; // Invalida cache para ver cambio de estado
+    renderTable();
+    return;
+  }
+
+  if (action === "edit-comp") {
+    const compId = btn.dataset.compId;
+    editComprobante(compId);
+    return;
+  }
+
+  if (action === "delete-comp") {
+    const compId = btn.dataset.compId;
+    const ok = confirm("¿Eliminar este comprobante y TODAS sus cuotas? Esta acción no se puede deshacer.");
+    if (!ok) return;
+    deleteComprobante(compId);
+    state.filteredRows = null; // Invalida cache para ver eliminación
     renderTable();
     return;
   }
@@ -759,9 +927,18 @@ function openPayModal(cuotaId) {
 
   if (subtitle) subtitle.textContent = `${displayId} · ${comp.clientName}`;
   if (dateInput) dateInput.value = cuota?.paidAt || toISODate(new Date());
-  if (amountInput) amountInput.value = Number(cuota?.amount ?? 0).toFixed(2);
-  if (amountInput) { amountInput.readOnly = true; amountInput.disabled = true; }
-  if (hint) hint.textContent = `Monto de la cuota: ${formatMoney(cuota?.amount ?? 0, comp.currency)}`;
+  if (amountInput) {
+    const defaultAmount = Number(cuota?.amount ?? 0) - Number(cuota?.paidAmount ?? 0);
+    amountInput.value = Math.max(0, defaultAmount).toFixed(2);
+    amountInput.readOnly = false;
+    amountInput.disabled = false;
+  }
+  if (hint) {
+    const total = Number(cuota?.amount ?? 0);
+    const alreadyPaid = Number(cuota?.paidAmount ?? 0);
+    const pending = round2(total - alreadyPaid);
+    hint.textContent = `Total: ${formatMoney(total, comp.currency)} | Já pago: ${formatMoney(alreadyPaid, comp.currency)} | Pendiente: ${formatMoney(pending, comp.currency)}`;
+  }
 
   if (modal) {
     modal.classList.remove("hidden");
@@ -797,9 +974,26 @@ function savePayModal() {
     alert("Selecciona una fecha de pago.");
     return;
   }
-    const payAmount = cuotaAmount;
+  if (!payAmountInput.value || Number(payAmountInput.value) <= 0) {
+    alert("Ingresa un monto válido.");
+    return;
+  }
 
-  updateCuota(cuotaId, { status: "PAGADA", paidAt: payDate, paidAmount: payAmount });
+  const payAmount = Number(payAmountInput.value);
+  const totalCuota = Number(cuota?.amount ?? 0);
+  const previouslyPaid = Number(cuota?.paidAmount ?? 0);
+  const newTotalPaid = round2(previouslyPaid + payAmount);
+
+  let newStatus = "PAGADA";
+  if (newTotalPaid < totalCuota) {
+    newStatus = "PARCIAL";
+  }
+
+  updateCuota(cuotaId, {
+    status: newStatus,
+    paidAt: payDate,
+    paidAmount: newTotalPaid
+  });
 
   closePayModal();
 
@@ -808,6 +1002,7 @@ function savePayModal() {
     const { cuota: c2 } = getCuotaById(cuotaId) || {};
     renderFollowupHistory(c2?.followups || []);
   }
+  state.filteredRows = null; // Invalida cache para ver nuevo estado
   renderTable();
 }
 
@@ -817,11 +1012,13 @@ function bindInstallmentsModal() {
   const closeBtn = document.getElementById("installmentsCloseBtn");
   const cancelBtn = document.getElementById("installmentsCancelBtn");
   const saveBtn = document.getElementById("installmentsSaveBtn");
+  const suggestBtn = document.getElementById("installmentsSuggestBtn");
 
   if (!modal) return;
 
   const close = () => {
     modal.classList.add("hidden");
+    modal.classList.remove("flex");
   };
 
   if (closeBtn) closeBtn.addEventListener("click", close);
@@ -866,6 +1063,44 @@ function bindInstallmentsModal() {
 
     close();
   });
+
+  if (suggestBtn) {
+    suggestBtn.addEventListener("click", () => {
+      const n = Number(modal.dataset.count || "0");
+      const totalAmount = Number(document.getElementById("invoiceAmountInput")?.value || 0);
+      const issueDateStr = document.getElementById("invoiceIssueDateInput")?.value;
+
+      if (!totalAmount || totalAmount <= 0) return alert("Ingresa primero el monto total del comprobante.");
+      if (!issueDateStr) return alert("Selecciona primero la fecha de emisión.");
+
+      const rows = Array.from(modal.querySelectorAll("tr[data-idx]"));
+      const baseAmount = Math.floor((totalAmount / n) * 100) / 100;
+      let sum = 0;
+
+      rows.forEach((tr, i) => {
+        const idx = i + 1;
+        const amountInput = tr.querySelector("input[data-field='amount']");
+        const dueInput = tr.querySelector("input[data-field='due']");
+
+        // Monto
+        let currentAmount = baseAmount;
+        if (idx === n) {
+          currentAmount = round2(totalAmount - sum);
+        }
+        sum = round2(sum + currentAmount);
+        if (amountInput) amountInput.value = currentAmount.toFixed(2);
+
+        // Fecha (+30 días por cuota)
+        const date = new Date(issueDateStr + "T12:00:00");
+        date.setDate(date.getDate() + (idx * 30));
+        if (dueInput) dueInput.value = toISODate(date);
+      });
+
+      // Disparar evento input para recalcular el sumHint
+      const firstInput = modal.querySelector("input[data-field='amount']");
+      if (firstInput) firstInput.dispatchEvent(new Event("input"));
+    });
+  }
 }
 
 function openInstallmentsModal(count) {
@@ -907,6 +1142,7 @@ function openInstallmentsModal(count) {
   recalc();
 
   modal.classList.remove("hidden");
+  modal.classList.add("flex");
 }
 
 /**
@@ -962,11 +1198,118 @@ function statusBadgeClass(status) {
   switch (String(status).toUpperCase()) {
     case "PAGADA":
       return "bg-emerald-50 text-emerald-700 border border-emerald-100";
+    case "PARCIAL":
+      return "bg-sky-50 text-sky-700 border border-sky-100";
     case "VENCIDA":
       return "bg-rose-50 text-rose-700 border border-rose-100";
     case "ANULADA":
       return "bg-slate-100 text-slate-600 border border-slate-200";
-    default:
-      return "bg-amber-50 text-amber-700 border border-amber-100";
   }
+}
+
+/**
+ * =========================
+ * LÓGICA DE FILTRADO Y ORDENAMIENTO
+ * =========================
+ */
+function applyFiltersAndSort() {
+  let rows = buildCuotaRows(getAllComprobantes());
+
+  // 1. Filtrar por búsqueda
+  if (state.searchQuery) {
+    const q = state.searchQuery.toLowerCase();
+    rows = rows.filter((r) =>
+      r.displayId.toLowerCase().includes(q) ||
+      r.comprobanteNumber.toLowerCase().includes(q) ||
+      r.clientName.toLowerCase().includes(q) ||
+      r.clientDocLabel.toLowerCase().includes(q)
+    );
+  }
+
+  // 2. Filtrar por estado
+  if (state.filterStatus) {
+    rows = rows.filter((r) => r.status === state.filterStatus);
+  }
+
+  // 3. Ordenar
+  if (state.sortBy) {
+    rows.sort((a, b) => {
+      let valA, valB;
+      switch (state.sortBy) {
+        case "id": valA = a.displayId; valB = b.displayId; break;
+        case "client": valA = a.clientName; valB = b.clientName; break;
+        case "due": valA = a.dueDate || "9999-99-99"; valB = b.dueDate || "9999-99-99"; break;
+        case "amount": valA = a.amount; valB = b.amount; break;
+        case "status": valA = a.status; valB = b.status; break;
+        default: valA = ""; valB = "";
+      }
+
+      if (valA < valB) return state.sortOrder === "asc" ? -1 : 1;
+      if (valA > valB) return state.sortOrder === "asc" ? 1 : -1;
+      return 0;
+    });
+  }
+
+  state.filteredRows = rows;
+}
+
+function updateSortIcons(activeTh) {
+  document.querySelectorAll("th[data-sort] .sort-icon").forEach((icon) => {
+    icon.textContent = "unfold_more";
+    icon.classList.add("opacity-0");
+    icon.classList.remove("opacity-100");
+  });
+
+  if (activeTh) {
+    const icon = activeTh.querySelector(".sort-icon");
+    if (icon) {
+      icon.textContent = state.sortOrder === "asc" ? "expand_less" : "expand_more";
+      icon.classList.remove("opacity-0");
+      icon.classList.add("opacity-100");
+    }
+  }
+}
+
+function updateBulkToolbar() {
+  const toolbar = document.getElementById("bulkActionsToolbar");
+  const countText = document.getElementById("selectedCountText");
+  if (!toolbar || !countText) return;
+
+  const count = state.selectedIds.size;
+  if (count > 0) {
+    toolbar.classList.remove("hidden");
+    countText.textContent = `${count} seleccionados`;
+  } else {
+    toolbar.classList.add("hidden");
+  }
+}
+
+function exportCuotasToCSV() {
+  const rows = getRowsForView();
+  if (rows.length === 0) return alert("No hay datos para exportar.");
+
+  const headers = ["ID-Cuota", "Cliente", "Documento", "Vencimiento", "Monto", "Pagado", "Estado"];
+  const csvData = rows.map((r) => [
+    r.displayId,
+    r.clientName,
+    r.clientDocLabel,
+    r.dueDate || "—",
+    r.amount.toFixed(2),
+    r.paidAmount.toFixed(2),
+    r.status
+  ]);
+
+  let csvContent = "\uFEFF"; // BOM para Excel
+  csvContent += headers.map(h => `"${h}"`).join(",") + "\n";
+  csvContent += csvData.map(row => row.map(val => `"${String(val).replace(/"/g, '""')}"`).join(",")).join("\n");
+
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", `cuotas_export_${toISODate(new Date())}.csv`);
+  link.style.visibility = "hidden";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }

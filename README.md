@@ -151,7 +151,7 @@ comprobantes-por-cobrar/
   - Estado
 - Acciones:
   - Marcar como **Pagada**
-  - Marcar como **Cancelada**
+  - Marcar como **Anulada** (con actualización instantánea)
   - Eliminar comprobante
 
 #### Seguimiento de Cobranza
@@ -199,6 +199,30 @@ comprobantes-por-cobrar/
 - Delegación de eventos.
 - Código organizado y legible.
 - Enfoque académico y sin uso de frameworks.
+
+---
+
+## 📚 Documentación
+
+El proyecto incluye documentación detallada para usuarios y desarrolladores:
+
+### 📖 Guías Disponibles
+
+- **[Funcionalidades Implementadas](./docs/funcionalidades_implementadas.md)** - Documentación completa de las 7 funcionalidades de alta prioridad del dashboard
+- **[Guía del Gráfico de Recaudación](./docs/guia_grafico_recaudacion.md)** - Cómo interpretar el gráfico de recaudación mensual
+- **[Índice de Documentación](./docs/README.md)** - Índice completo de toda la documentación
+
+### 🎯 Funcionalidades del Dashboard
+
+El dashboard incluye las siguientes funcionalidades implementadas:
+
+✅ **Búsqueda en tiempo real** - Filtra comprobantes mientras escribes  
+✅ **Filtros avanzados** - Por estado (Pendiente/Pagada/Vencida) y por cliente  
+✅ **Exportación a CSV** - Descarga los datos filtrados  
+✅ **Selector de registros** - Muestra 5, 10, 25 o 50 registros por página  
+✅ **Ordenamiento de columnas** - Ordena por ID, cliente, vencimiento, monto o estado  
+✅ **Botón limpiar filtros** - Resetea todos los filtros con un clic  
+✅ **Gráficos interactivos** - Visualiza estado de cuotas y recaudación mensual
 
 ---
 

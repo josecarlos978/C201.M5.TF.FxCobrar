@@ -11,6 +11,13 @@ const state = {
   end: null,
   pendingPage: 1,
   pendingPerPage: 5,
+  // Nuevos filtros
+  searchQuery: "",
+  filterStatus: "",
+  filterClient: "",
+  // Ordenamiento
+  sortBy: null,
+  sortOrder: "asc", // "asc" o "desc"
 };
 
 // Escapa texto para insertar seguro en HTML (evita XSS y HTML roto)
@@ -65,7 +72,7 @@ function normalizeChartContainer(el) {
 
   // Muchos contenedores vienen con clases flex + height fija (h-48) que
   // hacen que el SVG se encoja y quede “perdido” en una esquina.
-  const remove = ["flex","items-end","items-center","justify-around","justify-between","h-48","h-56","gap-4","px-4"];
+  const remove = ["flex", "items-end", "items-center", "justify-around", "justify-between", "h-48", "h-56", "gap-4", "px-4"];
   remove.forEach(c => el.classList && el.classList.remove(c));
 
   el.style.display = "block";
@@ -76,8 +83,8 @@ function normalizeChartContainer(el) {
 function showFatalError(err) {
   console.error(err);
   const targets = [
-    getFirstEl(["statusBarChart","estadoBarChart","estadoCuotasChart"]),
-    getFirstEl(["monthlyLineChart","recaudacionMensualChart","revenueLineChart"]),
+    getFirstEl(["statusBarChart", "estadoBarChart", "estadoCuotasChart"]),
+    getFirstEl(["monthlyLineChart", "recaudacionMensualChart", "revenueLineChart"]),
     document.getElementById("recentInvoicesTbody"),
   ].filter(Boolean);
 
@@ -99,14 +106,15 @@ document.addEventListener("DOMContentLoaded", () => {
     showFatalError(err);
   }
 });
+
 function bindUI() {
   // Controles de rango en la barra superior (headerActions)
   mountHeaderRangeControls();
 
   const exportStatusBtn = document.getElementById("exportStatusChartBtn");
   const exportRevenueBtn = document.getElementById("exportRevenueChartBtn");
-  if (exportStatusBtn) exportStatusBtn.addEventListener("click", () => exportSVGFromWrapper(getFirstEl(["statusBarChart","estadoBarChart","estadoCuotasChart"])?.id || "statusBarChart", "estado-comprobantes.svg"));
-  if (exportRevenueBtn) exportRevenueBtn.addEventListener("click", () => exportSVGFromWrapper(getFirstEl(["monthlyLineChart","recaudacionMensualChart","revenueLineChart"])?.id || "monthlyLineChart", "recaudacion-mensual.svg"));
+  if (exportStatusBtn) exportStatusBtn.addEventListener("click", () => exportSVGFromWrapper(getFirstEl(["statusBarChart", "estadoBarChart", "estadoCuotasChart"])?.id || "statusBarChart", "estado-comprobantes.svg"));
+  if (exportRevenueBtn) exportRevenueBtn.addEventListener("click", () => exportSVGFromWrapper(getFirstEl(["monthlyLineChart", "recaudacionMensualChart", "revenueLineChart"])?.id || "monthlyLineChart", "recaudacion-mensual.svg"));
 
   const addClientBtn = document.getElementById("quickAddClientBtn");
   const addInvoiceBtn = document.getElementById("quickAddInvoiceBtn");
@@ -146,7 +154,107 @@ function bindUI() {
       renderAll();
     });
   }
+
+  // ===== NUEVAS FUNCIONALIDADES =====
+
+  // Búsqueda en tabla
+  const searchInput = document.getElementById("tableSearchInput");
+  if (searchInput) {
+    searchInput.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value.trim().toLowerCase();
+      state.pendingPage = 1;
+      renderAll();
+    });
+  }
+
+  // Filtro por estado
+  const statusSelect = document.getElementById("filterStatusSelect");
+  if (statusSelect) {
+    statusSelect.addEventListener("change", (e) => {
+      state.filterStatus = e.target.value;
+      state.pendingPage = 1;
+      renderAll();
+    });
+  }
+
+  // Filtro por cliente
+  const clientSelect = document.getElementById("filterClientSelect");
+  if (clientSelect) {
+    // Cargar clientes en el select
+    loadClientsIntoSelect(clientSelect);
+
+    clientSelect.addEventListener("change", (e) => {
+      state.filterClient = e.target.value;
+      state.pendingPage = 1;
+      renderAll();
+    });
+  }
+
+  // Botón limpiar filtros
+  const clearFiltersBtn = document.getElementById("clearFiltersBtn");
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", () => {
+      // Resetear todos los filtros
+      state.searchQuery = "";
+      state.filterStatus = "";
+      state.filterClient = "";
+      state.sortBy = null;
+      state.sortOrder = "asc";
+      state.pendingPage = 1;
+
+      // Limpiar inputs
+      if (searchInput) searchInput.value = "";
+      if (statusSelect) statusSelect.value = "";
+      if (clientSelect) clientSelect.value = "";
+
+      // Resetear iconos de ordenamiento
+      document.querySelectorAll(".sort-icon").forEach(icon => {
+        icon.classList.add("opacity-0");
+        icon.textContent = "arrow_upward";
+      });
+
+      renderAll();
+    });
+  }
+
+  // Selector de registros por página
+  const itemsPerPageSelect = document.getElementById("itemsPerPageSelect");
+  if (itemsPerPageSelect) {
+    itemsPerPageSelect.addEventListener("change", (e) => {
+      state.pendingPerPage = parseInt(e.target.value, 10);
+      state.pendingPage = 1;
+      renderAll();
+    });
+  }
+
+  // Exportar tabla a CSV
+  const exportCSVBtn = document.getElementById("exportTableCSVBtn");
+  if (exportCSVBtn) {
+    exportCSVBtn.addEventListener("click", exportTableToCSV);
+  }
+
+  // Ordenamiento de columnas
+  const sortableHeaders = document.querySelectorAll("th[data-sort]");
+  sortableHeaders.forEach(header => {
+    header.addEventListener("click", () => {
+      const sortKey = header.dataset.sort;
+
+      // Si ya está ordenado por esta columna, invertir orden
+      if (state.sortBy === sortKey) {
+        state.sortOrder = state.sortOrder === "asc" ? "desc" : "asc";
+      } else {
+        state.sortBy = sortKey;
+        state.sortOrder = "asc";
+      }
+
+      // Actualizar iconos
+      updateSortIcons(header);
+
+      renderAll();
+    });
+  });
 }
+
 
 function mountHeaderRangeControls() {
   const host = document.getElementById("headerActions");
@@ -175,7 +283,7 @@ function initDefaultRange() {
 
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end   = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
   const sVal = toYMD(start);
   const eVal = toYMD(end);
@@ -363,20 +471,20 @@ function normalizeCuota(q, compId, fallbackIndex, currency) {
     q.fechaPago ||
     (pagos.length
       ? (pagos
-          .map((p) => p.fecha || p.date)
-          .filter(Boolean)
-          .sort()
-          .slice(-1)[0] || null)
+        .map((p) => p.fecha || p.date)
+        .filter(Boolean)
+        .sort()
+        .slice(-1)[0] || null)
       : null);
 
   const followups = Array.isArray(q.followups)
     ? q.followups
     : Array.isArray(q.seguimientos)
       ? q.seguimientos.map((s) => ({
-          date: s.fecha || s.date || null,
-          channel: s.medio || s.channel || "—",
-          notes: s.comentario || s.notes || "",
-        }))
+        date: s.fecha || s.date || null,
+        channel: s.medio || s.channel || "—",
+        notes: s.comentario || s.notes || "",
+      }))
       : Array.isArray(q.gestiones)
         ? q.gestiones
         : [];
@@ -401,7 +509,7 @@ function normalizeCuota(q, compId, fallbackIndex, currency) {
 function cryptoFallbackId() {
   try {
     if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
-  } catch {}
+  } catch { }
   return `C-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 }
 
@@ -622,7 +730,7 @@ function addDaysYMD(ymd, days) {
 // Charts
 // =============================
 function renderStatusChart(cuotas) {
-  let wrap = getFirstEl(["statusBarChart","estadoBarChart","estadoCuotasChart"]);
+  let wrap = getFirstEl(["statusBarChart", "estadoBarChart", "estadoCuotasChart"]);
   wrap = getChartHost(wrap);
   if (!wrap) return;
   normalizeChartContainer(wrap);
@@ -645,7 +753,7 @@ function renderStatusChart(cuotas) {
     { label: "ANULADA", value: counts.ANULADA, color: "#94a3b8" },
   ];
 
-  const totalCount = data.reduce((s,d)=>s+d.value,0);
+  const totalCount = data.reduce((s, d) => s + d.value, 0);
   if (totalCount === 0) {
     wrap.innerHTML = `<div class="w-full text-center text-slate-500 text-sm py-8">Sin datos para el rango seleccionado.</div>`;
     return;
@@ -726,7 +834,7 @@ function renderStatusChart(cuotas) {
 
 
 function renderRevenueChart(cuotasTodas) {
-  let wrap = getFirstEl(["monthlyLineChart","recaudacionMensualChart","revenueLineChart"]);
+  let wrap = getFirstEl(["monthlyLineChart", "recaudacionMensualChart", "revenueLineChart"]);
   wrap = getChartHost(wrap);
   if (!wrap) return;
   normalizeChartContainer(wrap);
@@ -877,9 +985,11 @@ function renderOldestPendingComprobantes(comprobantes, cuotasTodas) {
       .map((q) => q.comprobanteId)
   );
 
-  const allPendingComps = [...comprobantes]
-    .filter((c) => pendingCompIds.has(c.id))
-    .sort((a, b) => (a.issueDate || a.createdAt || "").localeCompare(b.issueDate || b.createdAt || ""));
+  let allPendingComps = [...comprobantes]
+    .filter((c) => pendingCompIds.has(c.id));
+
+  // ===== APLICAR NUEVOS FILTROS Y ORDENAMIENTO =====
+  allPendingComps = applyFiltersAndSort(allPendingComps, comprobantes);
 
   const totalPages = Math.max(1, Math.ceil(allPendingComps.length / state.pendingPerPage));
   state.pendingPage = Math.min(state.pendingPage, totalPages);
@@ -980,6 +1090,7 @@ function exportSVGFromWrapper(wrapperId, filename) {
   URL.revokeObjectURL(url);
 }
 
+
 function statusPillClass(status) {
   switch (status) {
     case "PAGADA":
@@ -994,3 +1105,179 @@ function statusPillClass(status) {
       return "bg-slate-100 text-slate-700";
   }
 }
+
+// ===== NUEVAS FUNCIONES AUXILIARES =====
+
+/**
+ * Cargar clientes en el selector
+ */
+function loadClientsIntoSelect(selectEl) {
+  if (!selectEl) return;
+
+  const clients = safeGetClients();
+  selectEl.innerHTML = '<option value="">Todos los clientes</option>';
+
+  clients.forEach(client => {
+    const option = document.createElement("option");
+    option.value = client.id;
+    option.textContent = `${client.razonSocial || client.name || "Sin nombre"} (${client.ruc || client.dni || "—"})`;
+    selectEl.appendChild(option);
+  });
+}
+
+/**
+ * Actualizar iconos de ordenamiento
+ */
+function updateSortIcons(activeHeader) {
+  // Resetear todos los iconos
+  document.querySelectorAll(".sort-icon").forEach(icon => {
+    icon.classList.add("opacity-0");
+    icon.textContent = "arrow_upward";
+  });
+
+  // Activar icono de la columna actual
+  const icon = activeHeader.querySelector(".sort-icon");
+  if (icon) {
+    icon.classList.remove("opacity-0");
+    icon.textContent = state.sortOrder === "asc" ? "arrow_upward" : "arrow_downward";
+  }
+}
+
+/**
+ * Exportar tabla a CSV
+ */
+function exportTableToCSV() {
+  const comprobantes = safeGetComprobantes();
+  const cuotasTodas = flattenCuotas(comprobantes);
+  const end = state.end || toYMD(new Date());
+
+  // Aplicar filtros
+  let filtered = cuotasTodas.filter((q) =>
+    (q.status === "PENDIENTE" || q.status === "VENCIDA") &&
+    q.dueDate &&
+    q.dueDate <= end
+  );
+
+  filtered = applyFiltersAndSort(filtered, comprobantes);
+
+  if (filtered.length === 0) {
+    alert("No hay datos para exportar.");
+    return;
+  }
+
+  // Crear CSV
+  const headers = ["ID", "Cliente", "Documento", "Vencimiento Final", "Cuotas Pagadas", "Monto Comprobante", "Monto Pagado", "Estado"];
+  const rows = filtered.map(comp => {
+    const cuotas = comp.cuotas || [];
+    const pagadas = cuotas.filter(q => q.status === "PAGADA").length;
+    const totalCuotas = cuotas.length;
+    const montoTotal = cuotas.reduce((s, q) => s + Number(q.amount || 0), 0);
+    const montoPagado = cuotas.reduce((s, q) => s + Number(q.paidAmount || 0), 0);
+    const vencFinal = (cuotas.map(q => q.dueDate).filter(Boolean).sort().slice(-1)[0]) || "—";
+    const estado = computeComprobanteStatus(comp, cuotas);
+
+    return [
+      comp.comprobanteNumber || comp.id,
+      comp.clientName || "—",
+      `${comp.clientDocType || "DOC"}: ${comp.clientDocNumber || "—"}`,
+      vencFinal,
+      `${pagadas}/${totalCuotas}`,
+      montoTotal.toFixed(2),
+      montoPagado.toFixed(2),
+      estado
+    ];
+  });
+
+  const csvContent = [
+    headers.join(","),
+    ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+  ].join("\n");
+
+  // Descargar
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `comprobantes_pendientes_${toYMD(new Date())}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Aplicar filtros y ordenamiento a la lista de comprobantes
+ */
+function applyFiltersAndSort(comprobantesList, allComprobantes) {
+  let filtered = [...comprobantesList];
+
+  // Aplicar búsqueda
+  if (state.searchQuery) {
+    filtered = filtered.filter(comp => {
+      const searchText = `${comp.comprobanteNumber} ${comp.clientName} ${comp.clientDocNumber}`.toLowerCase();
+      return searchText.includes(state.searchQuery);
+    });
+  }
+
+  // Aplicar filtro por estado
+  if (state.filterStatus) {
+    filtered = filtered.filter(comp => {
+      const cuotas = comp.cuotas || [];
+      const estado = computeComprobanteStatus(comp, cuotas);
+      return estado === state.filterStatus;
+    });
+  }
+
+  // Aplicar filtro por cliente
+  if (state.filterClient) {
+    filtered = filtered.filter(comp => comp.clientId === state.filterClient);
+  }
+
+  // Aplicar ordenamiento
+  if (state.sortBy) {
+    filtered.sort((a, b) => {
+      let valA, valB;
+
+      switch (state.sortBy) {
+        case "id":
+          valA = a.comprobanteNumber || a.id;
+          valB = b.comprobanteNumber || b.id;
+          break;
+        case "cliente":
+          valA = a.clientName || "";
+          valB = b.clientName || "";
+          break;
+        case "vencimiento":
+          const cuotasA = a.cuotas || [];
+          const cuotasB = b.cuotas || [];
+          valA = (cuotasA.map(q => q.dueDate).filter(Boolean).sort().slice(-1)[0]) || "";
+          valB = (cuotasB.map(q => q.dueDate).filter(Boolean).sort().slice(-1)[0]) || "";
+          break;
+        case "monto":
+          const cuotasAmnt = a.cuotas || [];
+          const cuotasBmnt = b.cuotas || [];
+          valA = cuotasAmnt.reduce((s, q) => s + Number(q.amount || 0), 0);
+          valB = cuotasBmnt.reduce((s, q) => s + Number(q.amount || 0), 0);
+          break;
+        case "estado":
+          const cuotasAst = a.cuotas || [];
+          const cuotasBst = b.cuotas || [];
+          valA = computeComprobanteStatus(a, cuotasAst);
+          valB = computeComprobanteStatus(b, cuotasBst);
+          break;
+        default:
+          return 0;
+      }
+
+      if (typeof valA === "string") {
+        const comparison = valA.localeCompare(valB);
+        return state.sortOrder === "asc" ? comparison : -comparison;
+      } else {
+        return state.sortOrder === "asc" ? valA - valB : valB - valA;
+      }
+    });
+  }
+
+  return filtered;
+}
+

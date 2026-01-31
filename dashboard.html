@@ -45,164 +45,271 @@
 </head>
 
 <body class="bg-slate-50">
-  <header id="appHeader"></header>
-  <div class="flex flex-1 pt-16">
-    <aside id="appSidebar"></aside>
-    <main class="flex-1 md:ml-64 p-8">
-      <div class="max-w-6xl mx-auto space-y-8">
-            <!-- Quick Actions -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <button id="quickAddClientBtn"
-                    class="group flex items-center justify-between p-6 bg-primary rounded-xl text-white shadow-lg hover:bg-primary/90 transition-all transform hover:-translate-y-1">
-                    <div class="flex items-center gap-4">
-                        <div
-                            class="size-12 bg-white/20 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <span class="material-symbols-outlined text-2xl">person_add</span>
+    <header id="appHeader"></header>
+    <div class="flex flex-1 pt-16">
+        <aside id="appSidebar"></aside>
+        <main class="flex-1 md:ml-64 p-8">
+            <div class="max-w-6xl mx-auto space-y-8">
+                <!-- Quick Actions -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <button id="quickAddClientBtn"
+                        class="group flex items-center justify-between p-6 bg-primary rounded-xl text-white shadow-lg hover:bg-primary/90 transition-all transform hover:-translate-y-1">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="size-12 bg-white/20 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <span class="material-symbols-outlined text-2xl">person_add</span>
+                            </div>
+                            <div class="text-left">
+                                <h3 class="text-lg font-bold">Registrar Cliente</h3>
+                                <p class="text-sm text-white/80">Añadir nueva cuenta al sistema</p>
+                            </div>
                         </div>
-                        <div class="text-left">
-                            <h3 class="text-lg font-bold">Registrar Cliente</h3>
-                            <p class="text-sm text-white/80">Añadir nueva cuenta al sistema</p>
+                        <span class="material-symbols-outlined">chevron_right</span>
+                    </button>
+                    <button id="quickAddInvoiceBtn"
+                        class="group flex items-center justify-between p-6 bg-white dark:bg-slate-800 border-2 border-primary rounded-xl text-primary dark:text-white shadow-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-all transform hover:-translate-y-1">
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="size-12 bg-primary/10 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <span
+                                    class="material-symbols-outlined text-2xl text-primary dark:text-primary-light">post_add</span>
+                            </div>
+                            <div class="text-left">
+                                <h3 class="text-lg font-bold">Registrar Comprobante</h3>
+                                <p class="text-sm text-slate-500 dark:text-slate-400">Emitir nuevo comprobante</p>
+                            </div>
+                        </div>
+                        <span class="material-symbols-outlined">chevron_right</span>
+                    </button>
+                </div>
+                <!-- Stats Grid -->
+                <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div
+                        class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Cuotas pendientes -
+                                Periodo</p>
+                            <span class="material-symbols-outlined text-slate-400">calendar_month</span>
+                        </div>
+                        <p id="statTotalClientes" class="text-3xl font-bold leading-tight">—</p>
+                        <p id="statClientesHint" class="text-slate-400 text-xs font-medium tracking-tight">Periodo: —
+                        </p>
+                    </div>
+                    <div
+                        class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Cuotas Pendientes</p>
+                            <span class="material-symbols-outlined text-slate-400">pending_actions</span>
+                        </div>
+                        <p id="statTotalComprobantes" class="text-3xl font-bold leading-tight">—</p>
+                        <p id="statComprobantesHint" class="text-slate-400 text-xs font-medium tracking-tight">Solo
+                            hasta: —</p>
+                    </div>
+                    <div
+                        class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm border-l-4 border-l-red-500">
+                        <div class="flex justify-between items-start">
+                            <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Monto Pendiente</p>
+                            <span class="material-symbols-outlined text-red-500">pending_actions</span>
+                        </div>
+                        <p id="statMontoPendiente" class="text-3xl font-bold leading-tight">—</p>
+                        <p class="text-slate-400 text-xs font-medium uppercase tracking-tighter">Por cobrar</p>
+                    </div>
+                    <div
+                        class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm border-l-4 border-l-green-500">
+                        <div class="flex justify-between items-start">
+                            <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Monto Cobrado</p>
+                            <span class="material-symbols-outlined text-green-500">check_circle</span>
+                        </div>
+                        <p id="statMontoCobrado" class="text-3xl font-bold leading-tight">—</p>
+                        <p class="text-slate-400 text-xs font-medium uppercase tracking-tighter">Cobrado (rango)</p>
+                    </div>
+                </section>
+
+                <!-- Date Filter (HU007/HU009) -->
+                <!-- Alerts Section -->
+                <section>
+                    <div class="flex items-center gap-2 mb-4">
+                        <span class="material-symbols-outlined text-red-600">notifications_active</span>
+                        <h2 class="text-xl font-bold leading-tight tracking-tight">Alertas Automáticas <span
+                                id="alertsTodayHint" class="text-sm font-semibold text-slate-400">(respecto a hoy:
+                                —)</span></h2>
+                    </div>
+                    <div id="alertsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </section>
+                <!-- Charts Row -->
+                <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    <!-- Bar Chart (HU009) -->
+                    <div
+                        class="bg-white dark:bg-slate-800 p-6 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="font-bold text-lg">Estado de Cuotas</h3>
+                            <button id="exportStatusChartBtn"
+                                class="text-sm px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50">Exportar</button>
+                        </div>
+                        <div id="statusBarChart" class="flex items-end justify-around h-48 gap-4 px-4"></div>
+                    </div>
+                    <!-- Line Chart (HU009) -->
+                    <div
+                        class="bg-white dark:bg-slate-800 p-6 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="font-bold text-lg">Recaudación Mensual</h3>
+                            <div class="flex gap-2">
+                                <button id="exportRevenueChartBtn"
+                                    class="text-sm px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50">Exportar</button>
+                                <div class="flex items-center gap-1">
+                                    <span class="size-2 rounded-full bg-primary"></span>
+                                    <span class="text-[10px] text-slate-400">Recaudado</span>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <span class="size-2 rounded-full bg-amber-500"></span>
+                                    <span class="text-[10px] text-slate-400">Esperado</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="relative h-48 w-full border-b border-l border-slate-100 dark:border-slate-700">
+                            <svg id="monthlyLineChart" class="w-full h-full" preserveaspectratio="none"
+                                viewBox="0 0 100 100"></svg>
+                            <div id="monthlyLineLabels"
+                                class="absolute -bottom-6 flex justify-between w-full px-1 text-[10px] text-slate-400 font-medium">
+                            </div>
                         </div>
                     </div>
-                    <span class="material-symbols-outlined">chevron_right</span>
-                </button>
-                <button id="quickAddInvoiceBtn"
-                    class="group flex items-center justify-between p-6 bg-white dark:bg-slate-800 border-2 border-primary rounded-xl text-primary dark:text-white shadow-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-all transform hover:-translate-y-1">
-                    <div class="flex items-center gap-4">
-                        <div
-                            class="size-12 bg-primary/10 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <span
-                                class="material-symbols-outlined text-2xl text-primary dark:text-primary-light">post_add</span>
+                </section>
+                <!-- Recent Invoices Table Partial -->
+                <section
+                    class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                    <div class="p-6 border-b border-slate-100 dark:border-slate-700">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+                            <div class="flex flex-col">
+                                <h3 class="font-bold text-lg">Comprobantes Pendientes</h3>
+                                <p class="text-xs text-slate-400 font-semibold">Filtra y busca comprobantes pendientes
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button id="exportTableCSVBtn"
+                                    class="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-sm flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-base">download</span>
+                                    Exportar CSV
+                                </button>
+                            </div>
                         </div>
-                        <div class="text-left">
-                            <h3 class="text-lg font-bold">Registrar Comprobante</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400">Emitir nuevo comprobante</p>
+
+                        <!-- Filtros y búsqueda -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                            <!-- Búsqueda -->
+                            <input id="tableSearchInput" type="text" placeholder="Buscar por comprobante, cliente..."
+                                class="h-10 rounded-xl border border-slate-200 px-4 text-sm" />
+
+                            <!-- Filtro por estado -->
+                            <select id="filterStatusSelect"
+                                class="h-10 rounded-xl border border-slate-200 px-4 text-sm bg-white">
+                                <option value="">Todos los estados</option>
+                                <option value="PENDIENTE">Pendiente</option>
+                                <option value="PAGADA">Pagada</option>
+                                <option value="VENCIDA">Vencida</option>
+                                <option value="ANULADA">Anulada</option>
+                            </select>
+
+                            <!-- Filtro por cliente -->
+                            <select id="filterClientSelect"
+                                class="h-10 rounded-xl border border-slate-200 px-4 text-sm bg-white">
+                                <option value="">Todos los clientes</option>
+                            </select>
+
+                            <!-- Botón limpiar filtros -->
+                            <button id="clearFiltersBtn"
+                                class="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-sm flex items-center justify-center gap-2">
+                                <span class="material-symbols-outlined text-base">filter_alt_off</span>
+                                Limpiar filtros
+                            </button>
+                        </div>
+
+                        <!-- Controles de paginación y registros por página -->
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <div class="flex items-center gap-2">
+                                <label class="text-xs font-bold text-slate-600">Mostrar:</label>
+                                <select id="itemsPerPageSelect"
+                                    class="h-9 rounded-xl border border-slate-200 px-3 text-sm bg-white font-bold">
+                                    <option value="5">5</option>
+                                    <option value="10">10</option>
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                </select>
+                                <span class="text-xs text-slate-500">registros</span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button id="pendingPrevBtn"
+                                    class="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-sm">Anterior</button>
+                                <span id="pendingPageLabel" class="text-xs font-extrabold text-slate-400">Página
+                                    1</span>
+                                <button id="pendingNextBtn"
+                                    class="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-sm">Siguiente</button>
+                            </div>
                         </div>
                     </div>
-                    <span class="material-symbols-outlined">chevron_right</span>
-                </button>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+
+                            <thead>
+                                <tr
+                                    class="bg-slate-50 dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
+                                    <th class="px-6 py-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
+                                        data-sort="id">
+                                        <div class="flex items-center justify-center gap-1">
+                                            ID
+                                            <span
+                                                class="material-symbols-outlined text-sm sort-icon opacity-0">arrow_upward</span>
+                                        </div>
+                                    </th>
+                                    <th class="px-6 py-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
+                                        data-sort="cliente">
+                                        <div class="flex items-center justify-center gap-1">
+                                            Cliente
+                                            <span
+                                                class="material-symbols-outlined text-sm sort-icon opacity-0">arrow_upward</span>
+                                        </div>
+                                    </th>
+                                    <th class="px-6 py-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
+                                        data-sort="vencimiento">
+                                        <div class="flex items-center justify-center gap-1">
+                                            Vencimiento final
+                                            <span
+                                                class="material-symbols-outlined text-sm sort-icon opacity-0">arrow_upward</span>
+                                        </div>
+                                    </th>
+                                    <th class="px-6 py-4 text-center">Cuotas pagadas</th>
+                                    <th class="px-6 py-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
+                                        data-sort="monto">
+                                        <div class="flex items-center justify-center gap-1">
+                                            Monto comprobante
+                                            <span
+                                                class="material-symbols-outlined text-sm sort-icon opacity-0">arrow_upward</span>
+                                        </div>
+                                    </th>
+                                    <th class="px-6 py-4 text-center">Monto pagado</th>
+                                    <th class="px-6 py-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
+                                        data-sort="estado">
+                                        <div class="flex items-center justify-center gap-1">
+                                            Estado
+                                            <span
+                                                class="material-symbols-outlined text-sm sort-icon opacity-0">arrow_upward</span>
+                                        </div>
+                                    </th>
+                                    <th class="px-6 py-4 text-center">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentInvoicesTbody" class="divide-y divide-slate-100 dark:divide-slate-700">
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
-            <!-- Stats Grid -->
-            <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div
-                    class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-                    <div class="flex justify-between items-start">
-                        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Cuotas pendientes - Periodo</p>
-                        <span class="material-symbols-outlined text-slate-400">calendar_month</span>
-                    </div>
-                    <p id="statTotalClientes" class="text-3xl font-bold leading-tight">—</p>
-                    <p id="statClientesHint" class="text-slate-400 text-xs font-medium tracking-tight">Periodo: —</p>
-                </div>
-                <div
-                    class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-                    <div class="flex justify-between items-start">
-                        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Cuotas Pendientes</p>
-                        <span class="material-symbols-outlined text-slate-400">pending_actions</span>
-                    </div>
-                    <p id="statTotalComprobantes" class="text-3xl font-bold leading-tight">—</p>
-                    <p id="statComprobantesHint" class="text-slate-400 text-xs font-medium tracking-tight">Solo hasta: —</p>
-                </div>
-                <div
-                    class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm border-l-4 border-l-red-500">
-                    <div class="flex justify-between items-start">
-                        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Monto Pendiente</p>
-                        <span class="material-symbols-outlined text-red-500">pending_actions</span>
-                    </div>
-                    <p id="statMontoPendiente" class="text-3xl font-bold leading-tight">—</p>
-                    <p class="text-slate-400 text-xs font-medium uppercase tracking-tighter">Por cobrar</p>
-                </div>
-                <div
-                    class="flex flex-col gap-2 rounded-xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm border-l-4 border-l-green-500">
-                    <div class="flex justify-between items-start">
-                        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Monto Cobrado</p>
-                        <span class="material-symbols-outlined text-green-500">check_circle</span>
-                    </div>
-                    <p id="statMontoCobrado" class="text-3xl font-bold leading-tight">—</p>
-                    <p class="text-slate-400 text-xs font-medium uppercase tracking-tighter">Cobrado (rango)</p>
-                </div>
-            </section>
+        </main>
+    </div>
 
-            <!-- Date Filter (HU007/HU009) -->
-            <!-- Alerts Section -->
-            <section>
-                <div class="flex items-center gap-2 mb-4">
-                    <span class="material-symbols-outlined text-red-600">notifications_active</span>
-                    <h2 class="text-xl font-bold leading-tight tracking-tight">Alertas Automáticas <span id="alertsTodayHint" class="text-sm font-semibold text-slate-400">(respecto a hoy: —)</span></h2>
-                </div>
-                <div id="alertsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-            </section>
-            <!-- Charts Row -->
-            <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <!-- Bar Chart (HU009) -->
-                <div
-                    class="bg-white dark:bg-slate-800 p-6 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                    <div class="flex justify-between items-center mb-6">
-                        <h3 class="font-bold text-lg">Estado de Cuotas</h3>
-                        <button id="exportStatusChartBtn" class="text-sm px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50">Exportar</button>
-                    </div>
-                    <div id="statusBarChart" class="flex items-end justify-around h-48 gap-4 px-4"></div>
-                </div>
-                <!-- Line Chart (HU009) -->
-                <div
-                    class="bg-white dark:bg-slate-800 p-6 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                    <div class="flex justify-between items-center mb-6">
-                        <h3 class="font-bold text-lg">Recaudación Mensual</h3>
-                        <div class="flex gap-2">
-                            <button id="exportRevenueChartBtn" class="text-sm px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50">Exportar</button>
-                            <div class="flex items-center gap-1">
-                                <span class="size-2 rounded-full bg-primary"></span>
-                                <span class="text-[10px] text-slate-400">Recaudado</span>
-                            </div>
-                            <div class="flex items-center gap-1">
-                                <span class="size-2 rounded-full bg-amber-500"></span>
-                                <span class="text-[10px] text-slate-400">Esperado</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="relative h-48 w-full border-b border-l border-slate-100 dark:border-slate-700">
-                        <svg id="monthlyLineChart" class="w-full h-full" preserveaspectratio="none" viewBox="0 0 100 100"></svg>
-                        <div id="monthlyLineLabels" class="absolute -bottom-6 flex justify-between w-full px-1 text-[10px] text-slate-400 font-medium"></div>
-                    </div>
-                </div>
-            </section>
-            <!-- Recent Invoices Table Partial -->
-            <section
-                class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                <div class="p-6 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center">
-                    <div class="flex flex-col">
-                      <h3 class="font-bold text-lg">Comprobantes Pendientes más antiguos</h3>
-                      <p class="text-xs text-slate-400 font-semibold">Ordenado del más antiguo al más reciente (solo pendientes).</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <button id="pendingPrevBtn" class="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold">Anterior</button>
-                      <span id="pendingPageLabel" class="text-xs font-extrabold text-slate-400">Página 1</span>
-                      <button id="pendingNextBtn" class="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold">Siguiente</button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full">
-                        
-<thead>
-  <tr class="bg-slate-50 dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
-    <th class="px-6 py-4 text-center">ID</th>
-    <th class="px-6 py-4 text-center">Cliente</th>
-    <th class="px-6 py-4 text-center">Vencimiento final</th>
-    <th class="px-6 py-4 text-center">Cuotas pagadas</th>
-    <th class="px-6 py-4 text-center">Monto comprobante</th>
-    <th class="px-6 py-4 text-center">Monto pagado</th>
-    <th class="px-6 py-4 text-center">Estado</th>
-    <th class="px-6 py-4 text-center">Acción</th>
-  </tr>
-</thead>
-                        <tbody id="recentInvoicesTbody" class="divide-y divide-slate-100 dark:divide-slate-700"></tbody>
-                    </table>
-                </div>
-            </section>
-      </div>
-    </main>
-  </div>
-
-  <script src="js/main.js"></script>
-  <script type="module" src="js/dashboard.js"></script>
+    <script src="js/main.js"></script>
+    <script type="module" src="js/dashboard.js"></script>
 </body>
+
 </html>
